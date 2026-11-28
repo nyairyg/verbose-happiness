@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Am Is Are Quiz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@400&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+    font-family: "Bitter", Georgia, serif; font-weight: 400;
+    background: #f4f1fb; color: #2a2a2a; padding: 16px;
+  }
+  #box {
+    width: min(94vw, 600px); border: 1px solid #222; background: var(--c);
+    padding: 28px 22px 24px; display: flex; flex-direction: column; align-items: center; gap: 26px;
+  }
+  #progress { font-size: 14px; color: #555; align-self: stretch; display: flex; justify-content: space-between; }
+  #bar { align-self: stretch; height: 4px; background: var(--m); }
+  #bar i { display: block; height: 100%; width: 0; background: #222; transition: width .3s; }
+  #sentence { font-size: clamp(20px, 5vw, 28px); line-height: 1.5; text-align: center; min-height: 3em; display: flex; align-items: center; }
+  .gap {
+    display: inline-block; min-width: 3.2em; border-bottom: 2px solid #222; margin: 0 .15em;
+    text-align: center; transition: color .25s, border-color .25s;
+  }
+  .gap.ok { color: #2e7d32; border-color: #2e7d32; }
+  #options { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  button {
+    font: inherit; font-size: 18px; cursor: pointer; color: #2a2a2a; background: #faf8f3;
+    border: 1px solid #222; padding: 8px 22px; transition: background .25s, color .25s, opacity .25s;
+  }
+  .opt.wrong { background: var(--m); color: #9a9a9a; text-decoration: line-through; pointer-events: none; }
+  .opt.right { background: #bfe6c1; border-color: #2e7d32; color: #1b5e20; }
+  #options.locked .opt { pointer-events: none; }
+  #next, #again { color: #faf8f3; background: #222; font-size: 15px; padding: 6px 20px; }
+  #next { opacity: 0; pointer-events: none; }
+  #next.show { opacity: 1; pointer-events: auto; }
+  #result { text-align: center; display: none; flex-direction: column; align-items: center; gap: 16px; }
+  #result .big { font-size: 40px; }
+  #result p { margin: 0; font-size: 18px; }
+</style>
+</head>
+<body>
+<div id="box">
+  <div id="quiz" style="display:contents">
+    <div id="progress"><span id="count"></span><span id="score"></span></div>
+    <div id="bar"><i></i></div>
+    <div id="sentence"></div>
+    <div id="options">
+      <button class="opt" data-w="am">am</button>
+      <button class="opt" data-w="is">is</button>
+      <button class="opt" data-w="are">are</button>
+    </div>
+    <button id="next">Next</button>
+  </div>
+  <div id="result">
+    <div class="big" id="final"></div>
+    <p id="msg"></p>
+    <button id="again">New 20 questions</button>
+  </div>
+</div>
+
+<script>
+// {} = gap. Answer after the "|".
+const BANK = `
+I {} a student.|am
+She {} my teacher.|is
+We {} friends.|are
+He {} from Spain.|is
+They {} at home.|are
+It {} a big dog.|is
+You {} very kind.|are
+I {} happy today.|am
+My mother {} a doctor.|is
+My parents {} in the kitchen.|are
+The book {} on the table.|is
+The books {} on the table.|are
+{} you a student?|Are
+{} she your sister?|Is
+Where {} you from?|are
+Where {} he now?|is
+How old {} you?|are
+What {} your name?|is
+I {} not tired.|am
+He {} not at school.|is
+We {} not late.|are
+They {} not teachers.|are
+Tom and Anna {} brothers.|are
+Our house {} very small.|is
+The weather {} nice today.|is
+The children {} in the garden.|are
+My cat {} black and white.|is
+{} it cold today?|Is
+I {} twelve years old.|am
+She {} eleven years old.|is
+We {} in the same class.|are
+Your shoes {} new.|are
+This {} my bag.|is
+These {} my keys.|are
+That {} a good idea.|is
+Those {} his friends.|are
+My brother {} at work.|is
+{} they from Italy?|Are
+Why {} you sad?|are
+Who {} that man?|is
+The shop {} open.|is
+The shops {} closed.|are
+I {} hungry.|am
+Anna {} in the park.|is
+You and I {} classmates.|are
+My dad {} a driver.|is
+The pizza {} very hot.|is
+There {} a cat on the sofa.|is
+There {} two apples in the bag.|are
+{} I late?|Am
+The students {} ready for the test.|are
+`.trim().split("\n").map(l => { const [s, a] = l.split("|"); return { s, a: a.toLowerCase() }; });
+
+const PER_ROUND = 20, NEXT_DELAY = 700;
+
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) {
+  const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const $ = id => document.getElementById(id);
+
+// random pastel colour per round, like Verb Bingo
+function setHue() {
+  const hue = Math.floor(Math.random() * 360);
+  document.body.style.background = `hsl(${hue} 70% 95%)`;
+  document.body.style.setProperty("--c", `hsl(${hue} 75% 89%)`);
+  document.body.style.setProperty("--m", `hsl(${hue} 12% 92%)`);
+}
+
+let round, idx, firstTry, mistaken;
+
+function start() {
+  setHue();
+  round = shuffle(BANK.slice()).slice(0, PER_ROUND);
+  idx = 0; firstTry = 0;
+  $("quiz").style.display = "contents";
+  $("result").style.display = "none";
+  show();
+}
+
+function show() {
+  const q = round[idx];
+  mistaken = false;
+  const [before, after] = q.s.split("{}");
+  $("sentence").innerHTML = `<span>${before}<span class="gap" id="gap">&nbsp;</span>${after}</span>`;
+  document.querySelectorAll(".opt").forEach(b => {
+    b.className = "opt";
+    b.textContent = before.trim() === "" ? cap(b.dataset.w) : b.dataset.w;
+  });
+  $("options").classList.remove("locked");
+  $("next").classList.remove("show");
+  $("count").textContent = `${idx + 1} / ${PER_ROUND}`;
+  $("score").textContent = `✓ ${firstTry}`;
+  $("bar").firstElementChild.style.width = (idx / PER_ROUND * 100) + "%";
+}
+
+const cap = w => w[0].toUpperCase() + w.slice(1);
+
+document.querySelectorAll(".opt").forEach(b => b.onclick = () => {
+  const q = round[idx], pick = b.dataset.w;
+  if (pick !== q.a) { b.classList.add("wrong"); mistaken = true; return; }
+  // correct
+  const atStart = round[idx].s.startsWith("{}");
+  $("gap").textContent = atStart ? cap(pick) : pick;
+  $("gap").classList.add("ok");
+  b.classList.add("right");
+  $("options").classList.add("locked");
+  if (!mistaken) { firstTry++; $("score").textContent = `✓ ${firstTry}`; }
+  setTimeout(() => {
+    $("next").textContent = idx === PER_ROUND - 1 ? "Finish" : "Next";
+    $("next").classList.add("show");
+  }, NEXT_DELAY);
+});
+
+$("next").onclick = () => {
+  if (++idx < PER_ROUND) return show();
+  $("bar").firstElementChild.style.width = "100%";
+  $("quiz").style.display = "none";
+  $("result").style.display = "flex";
+  $("final").textContent = `${firstTry} / ${PER_ROUND}`;
+  $("msg").textContent = firstTry >= 18 ? "Excellent!" : firstTry >= 14 ? "Good job!" : firstTry >= 10 ? "Nice try. Practise again!" : "Keep practising. You can do it!";
+};
+
+$("again").onclick = start;
+start();
+</script>
+</body>
+</html>
