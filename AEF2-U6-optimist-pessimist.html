@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimist or pessimist?</title>
+<style>
+  :root{
+    --bg:#ffffff;
+    --ink:#1a1a1a;
+    --muted:#8c7a2e;
+    --line:#e6d47a;
+    --o:#e8532b;
+    --p:#2b2a6b;
+    --ok:#1f7a3a;
+    --no:#c0392b;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none !important}
+
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+    font-size:16px;
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+    padding:72px 24px 120px;
+  }
+  main{max-width:640px;margin:0 auto}
+
+  .hero{
+    margin:0 0 48px;
+    min-height:260px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    border:1px dashed var(--line);
+  }
+  .hero img{display:block;max-width:100%;height:auto;mix-blend-mode:multiply}
+  .hero.has-img{border:0;min-height:0}
+  .hero span{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+
+  .kicker{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:28px;
+  }
+  h1{
+    font-size:clamp(28px,6vw,44px);
+    font-weight:500;
+    letter-spacing:-.025em;
+    line-height:1.08;
+    margin-bottom:18px;
+  }
+  .lede{color:var(--muted);margin-bottom:48px}
+
+  /* ---------- items ---------- */
+  .item{
+    border-top:1px solid var(--line);
+    padding:24px 0;
+  }
+  .item:last-child{border-bottom:1px solid var(--line)}
+
+  .friend{
+    display:flex;
+    gap:16px;
+    font-size:17px;
+    margin-bottom:14px;
+  }
+  .num{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--muted);
+    padding-top:6px;
+    flex:0 0 auto;
+  }
+
+  .ask{margin:0 0 8px 32px;color:var(--muted)}
+
+  .resp{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    margin-left:32px;
+    padding:6px 0;
+  }
+  .letter{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--muted);
+    width:12px;
+    flex:0 0 auto;
+  }
+  .text{flex:1}
+
+  .toggle{display:flex;gap:6px;flex:0 0 auto}
+  .opt{
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:.1em;
+    width:38px;
+    height:38px;
+    background:transparent;
+    color:var(--ink);
+    border:1px solid var(--line);
+    cursor:pointer;
+    transition:border-color .12s, background .12s, color .12s;
+  }
+  .opt:hover{border-color:var(--ink)}
+  .opt[data-v="O"].is-on{background:var(--o);border-color:var(--o);color:#fff}
+  .opt[data-v="P"].is-on{background:var(--p);border-color:var(--p);color:#fff}
+  .opt:focus-visible{outline:1px solid var(--ink);outline-offset:2px}
+
+  .resp.right .text::after{content:" \2713";color:var(--ok);font-weight:700}
+  .resp.wrong .text::after{content:" \2717";color:var(--no);font-weight:700}
+  .resp.wrong .text{text-decoration:line-through;text-decoration-color:var(--no)}
+  .locked .opt{pointer-events:none}
+
+  /* ---------- actions ---------- */
+  .actions{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+    margin-top:40px;
+  }
+  .count{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .btn{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    padding:14px 28px;
+    background:var(--ink);
+    color:#ffffff;
+    border:1px solid var(--ink);
+    cursor:pointer;
+  }
+  .btn:disabled{
+    background:transparent;
+    color:var(--muted);
+    border-color:var(--line);
+    cursor:not-allowed;
+  }
+
+  .score-row{display:flex;align-items:baseline;gap:10px}
+  .score{
+    font-size:clamp(40px,10vw,64px);
+    font-weight:500;
+    letter-spacing:-.05em;
+    line-height:1;
+  }
+  .score-max{
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:.12em;
+    color:var(--muted);
+  }
+  .retake{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    background:none;
+    border:0;
+    padding:0 0 3px;
+    color:var(--ink);
+    border-bottom:1px solid var(--ink);
+    cursor:pointer;
+  }
+</style>
+</head>
+<body>
+<main>
+
+  <div class="hero" id="hero">
+    <img src="https://nyairyg.github.io/verbose-happiness/Optimist%20and%20pessimist.png" alt="" onload="this.parentNode.classList.add('has-img');this.nextElementSibling.remove()" onerror="this.remove()">
+    <span>loading picture</span>
+  </div>
+
+  <p class="kicker">Exercise / 01</p>
+  <h1>Optimist or pessimist?</h1>
+  <p class="lede">Label each response <b>O</b> for optimist or <b>P</b> for pessimist.</p>
+
+  <div id="quiz"></div>
+
+  <div class="actions">
+    <span class="count" id="count">0 / 16 answered</span>
+    <button class="btn" id="check" disabled>Check</button>
+  </div>
+
+  <div class="actions" id="result" hidden>
+    <div class="score-row">
+      <span class="score" id="score"></span>
+      <span class="score-max">/ 16</span>
+    </div>
+    <button class="retake" id="retake" type="button">Start again</button>
+  </div>
+
+</main>
+
+<script>
+  const ITEMS = [
+    { say: 'This check-in line is really slow!',
+      r: [['Don’t worry. It’ll start moving.', 'O'], ['I know. We’ll miss the flight.', 'P']] },
+    { say: 'Let’s drive to the restaurant.',
+      r: [['We’ll never find anywhere to park.', 'P'], ['Yes, it’ll be quicker.', 'O']] },
+    { say: 'I lent my brother some money.',
+      r: [['I’m sure he’ll pay you back.', 'O'], ['You won’t see it again.', 'P']] },
+    { say: 'I’m taking my driver’s test tomorrow.',
+      r: [['It’ll go well. You’ll see.', 'O'], ['You won’t pass.', 'P']] },
+    { say: 'I’m selling my old laptop on eBay.',
+      r: [['You’ll sell it easily.', 'O'], ['Nobody will buy it.', 'P']] },
+    { say: 'Hooray! Our team made the final!',
+      r: [['Yes. But we’ll lose.', 'P'], ['Yes! I’m sure we’ll win!', 'O']] },
+    { say: 'I’m taking Japanese classes next week.',
+      r: [['That’ll be interesting!', 'O'], ['You’ll never learn it.', 'P']] },
+    { say: 'We’re going to see the movie in Spanish.',
+      r: [['You won’t understand a word.', 'P'], ['You’ll love it. And it’ll be good practice.', 'O']] }
+  ];
+
+  const TOTAL = ITEMS.length * 2;
+  const quizEl = document.getElementById('quiz');
+  const countEl = document.getElementById('count');
+  const checkEl = document.getElementById('check');
+  const resultEl = document.getElementById('result');
+  const scoreEl = document.getElementById('score');
+
+  let answers = {};
+
+  function render() {
+    quizEl.innerHTML = ITEMS.map((it, i) => `
+      <div class="item">
+        <p class="friend">
+          <span class="num">${String(i + 1).padStart(2, '0')}</span>
+          <span>Someone says: \u201c${it.say}\u201d</span>
+        </p>
+        <p class="ask">What do you say?</p>
+        ${it.r.map((r, j) => `
+          <div class="resp" data-key="${i}-${j}">
+            <span class="letter">${'ab'[j]}</span>
+            <span class="text">\u201c${r[0]}\u201d</span>
+            <div class="toggle">
+              <button type="button" class="opt" data-v="O">O</button>
+              <button type="button" class="opt" data-v="P">P</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `).join('');
+  }
+
+  function update() {
+    const n = Object.keys(answers).length;
+    countEl.textContent = `${n} / ${TOTAL} answered`;
+    checkEl.disabled = n < TOTAL;
+  }
+
+  quizEl.addEventListener('click', e => {
+    const btn = e.target.closest('.opt');
+    if (!btn) return;
+    const row = btn.closest('.resp');
+    answers[row.dataset.key] = btn.dataset.v;
+    row.querySelectorAll('.opt').forEach(b => b.classList.toggle('is-on', b === btn));
+    update();
+  });
+
+  checkEl.addEventListener('click', () => {
+    let score = 0;
+    quizEl.querySelectorAll('.resp').forEach(row => {
+      const [i, j] = row.dataset.key.split('-').map(Number);
+      const ok = answers[row.dataset.key] === ITEMS[i].r[j][1];
+      if (ok) score++;
+      row.classList.add(ok ? 'right' : 'wrong');
+    });
+    quizEl.classList.add('locked');
+    scoreEl.textContent = score;
+    checkEl.hidden = true;
+    countEl.hidden = true;
+    resultEl.hidden = false;
+  });
+
+  document.getElementById('retake').addEventListener('click', () => {
+    answers = {};
+    quizEl.classList.remove('locked');
+    render();
+    update();
+    checkEl.hidden = false;
+    countEl.hidden = false;
+    resultEl.hidden = true;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  render();
+  update();
+</script>
+</body>
+</html>
