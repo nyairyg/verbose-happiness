@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verb match: V1 and V2</title>
+<style>
+:root{
+  --bg:#ffffff; --ink:#1a1a1a; --muted:#8c7a2e; --line:#e6d47a;
+  --o:#e8532b; --p:#2b2a6b; --ok:#1f7a3a; --no:#c0392b;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden],.hidden{display:none !important}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  font-size:16px; line-height:1.55; -webkit-font-smoothing:antialiased;
+  padding:72px 24px 120px;
+}
+.app{max-width:640px; margin:0 auto}
+
+.kicker{
+  font-family:var(--mono); font-size:11px; letter-spacing:.18em;
+  text-transform:uppercase; color:var(--muted); margin-bottom:28px;
+}
+h1{
+  font-size:clamp(28px,6vw,44px); font-weight:500; letter-spacing:-.025em;
+  line-height:1.08; margin-bottom:18px;
+}
+.lede{color:var(--muted); margin-bottom:28px}
+.bar{height:1px; background:var(--line); margin-bottom:40px; position:relative}
+#barFill{position:absolute; left:0; top:-1px; height:3px; width:0; background:var(--ink); transition:width .5s}
+
+.screen{animation:fade .35s}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+
+/* board */
+.board{position:relative; display:flex; justify-content:space-between; gap:clamp(70px,22vw,180px)}
+.col{flex:1; display:flex; flex-direction:column; gap:14px; z-index:2}
+.lines{position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none; overflow:visible}
+.lines line{stroke-width:3; stroke-linecap:round}
+.lines line.ok{stroke:var(--ok)}
+.lines line.no{stroke:var(--no)}
+.lines line.draw{stroke-dasharray:1000; stroke-dashoffset:1000; animation:draw .25s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+
+.word{
+  font:inherit; font-size:clamp(17px,4vw,20px); padding:16px 10px;
+  background:var(--bg); color:var(--ink); border:1px solid var(--line);
+  cursor:pointer; transition:border-color .12s, background .12s, color .12s;
+}
+.word:hover:not(.done){border-color:var(--ink)}
+.word.sel{border-color:var(--ink); background:var(--ink); color:#fff}
+.word.done{color:#fff; cursor:default}
+.word.wrong{border-color:var(--no); color:var(--no); animation:shake .45s}
+@keyframes shake{
+  0%,100%{transform:translateX(0)}
+  20%{transform:translateX(-10px)} 40%{transform:translateX(10px)}
+  60%{transform:translateX(-8px)} 80%{transform:translateX(8px)}
+}
+.board.lock .word{pointer-events:none}
+
+/* speaking */
+.speak-card{border-bottom:1px solid var(--line); padding:0 0 32px}
+.speak-card h2{font-size:clamp(24px,5vw,32px); font-weight:500; letter-spacing:-.02em; margin-bottom:14px}
+.task{font-size:17px; line-height:1.6}
+.chips{margin:28px 0}
+.chip{
+  display:grid; grid-template-columns:1fr 40px 1fr; align-items:baseline; padding:12px 0;
+  border-top:1px solid var(--line); font-size:19px;
+}
+.chip:last-child{border-bottom:1px solid var(--line)}
+.chip span{font-family:var(--mono); color:var(--muted); text-align:center}
+.chip b{font-weight:500}
+.example{color:var(--muted)}
+.btn{
+  font-family:var(--mono); font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  padding:14px 28px; margin-top:32px; background:var(--ink); color:#fff;
+  border:1px solid var(--ink); cursor:pointer;
+}
+.btn:hover{background:#fff; color:var(--ink)}
+
+/* celebration */
+#confetti{position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:99}
+.piece{position:absolute; top:-20px; width:8px; height:14px; animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.cheer{
+  position:fixed; left:50%; top:40%; transform:translate(-50%,-50%) scale(0);
+  font-size:clamp(28px,7vw,44px); font-weight:500; letter-spacing:-.025em;
+  background:#fff; border:1px solid var(--ink); padding:18px 36px; z-index:100;
+  animation:pop 1.2s forwards;
+}
+@keyframes pop{
+  0%{transform:translate(-50%,-50%) scale(0)}
+  25%{transform:translate(-50%,-50%) scale(1.08)}
+  75%{transform:translate(-50%,-50%) scale(1)}
+  100%{transform:translate(-50%,-50%) scale(0); opacity:0}
+}
+</style>
+</head>
+<body>
+<main class="app">
+  <p class="kicker" id="roundLabel">Round 01 / 10</p>
+  <h1 id="title">Match the verb forms</h1>
+  <p class="lede" id="lede">Tap a verb on the left, then its past form on the right.</p>
+  <div class="bar"><div id="barFill"></div></div>
+
+  <section id="matchScreen" class="screen">
+    <div class="board" id="board">
+      <svg id="lines" class="lines"></svg>
+      <div class="col" id="leftCol"></div>
+      <div class="col" id="rightCol"></div>
+    </div>
+  </section>
+
+  <section id="speakScreen" class="screen hidden">
+    <div class="speak-card">
+      <h2>Your turn to speak</h2>
+      <p class="task">Make <b>5 sentences about yourself</b> with these verbs.<br>
+         Each sentence needs <b>at least 5 words</b>.</p>
+      <div class="chips" id="chips"></div>
+      <p class="example">Example: “Yesterday I went to the park.”</p>
+      <button id="nextBtn" class="btn">Next round</button>
+    </div>
+  </section>
+
+  <section id="doneScreen" class="screen hidden">
+    <div class="speak-card">
+      <h2>All done</h2>
+      <p class="task">You finished all 10 rounds and practised 50 irregular verbs.</p>
+      <button id="restartBtn" class="btn">Start again</button>
+    </div>
+  </section>
+</main>
+<script>
+// Top 50 irregular verbs, V1 -> V2. 10 rounds of 5 verbs.
+const ALL_VERBS = [
+  ["be","was / were"],["become","became"],["begin","began"],["break","broke"],["bring","brought"],
+  ["build","built"],["buy","bought"],["catch","caught"],["choose","chose"],["come","came"],
+  ["do","did"],["draw","drew"],["drink","drank"],["drive","drove"],["eat","ate"],
+  ["fall","fell"],["feel","felt"],["find","found"],["fly","flew"],["forget","forgot"],
+  ["get","got"],["give","gave"],["go","went"],["have","had"],["hear","heard"],
+  ["keep","kept"],["know","knew"],["leave","left"],["lend","lent"],["lose","lost"],
+  ["make","made"],["meet","met"],["pay","paid"],["ride","rode"],["run","ran"],
+  ["say","said"],["see","saw"],["sell","sold"],["send","sent"],["sing","sang"],
+  ["sit","sat"],["sleep","slept"],["speak","spoke"],["spend","spent"],["swim","swam"],
+  ["take","took"],["teach","taught"],["tell","told"],["think","thought"],["understand","understood"]
+];
+let VERBS = ALL_VERBS;
+const PER_ROUND = 5;
+const ROUNDS = ALL_VERBS.length / PER_ROUND;
+const COLORS = ["#e8532b","#2b2a6b","#1f7a3a","#b0287a","#0e7c86"];
+const clearSel = x => { x.classList.remove("sel"); x.style.background = x.style.borderColor = ""; };
+
+const $ = id => document.getElementById(id);
+const board = $("board"), leftCol = $("leftCol"), rightCol = $("rightCol"), svg = $("lines");
+let round = 0, selected = null, matched = 0, pairs = [];
+
+const shuffle = a => { a = a.slice(); for (let i = a.length-1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
+const show = id => ["matchScreen","speakScreen","doneScreen"].forEach(s => $(s).classList.toggle("hidden", s !== id));
+
+function startRound() {
+  const set = VERBS.slice(round*PER_ROUND, (round+1)*PER_ROUND);
+  pairs = set.map((v,i) => ({id:i, v1:v[0], v2:v[1]}));
+  selected = null; matched = 0;
+  leftCol.innerHTML = rightCol.innerHTML = svg.innerHTML = "";
+  board.classList.remove("lock");
+  // Left: shuffled too, so order never gives the answer away
+  shuffle(pairs).forEach(p => leftCol.appendChild(makeBtn(p, "v1")));
+  shuffle(pairs).forEach(p => rightCol.appendChild(makeBtn(p, "v2")));
+  $("roundLabel").textContent = `Round ${String(round+1).padStart(2,"0")} / ${ROUNDS}`;
+  $("title").textContent = "Match the verb forms"; $("lede").hidden = false;
+  $("barFill").style.width = (round/ROUNDS*100) + "%";
+  show("matchScreen");
+}
+
+function makeBtn(p, side) {
+  const b = document.createElement("button");
+  b.className = "word"; b.textContent = p[side];
+  b.dataset.id = p.id; b.dataset.side = side;
+  b.addEventListener("click", () => onPick(b));
+  return b;
+}
+
+function onPick(b) {
+  if (b.classList.contains("done")) return;
+  if (b.dataset.side === "v1") {
+    leftCol.querySelectorAll(".sel").forEach(clearSel);
+    const c = COLORS[matched % COLORS.length];
+    b.classList.add("sel"); b.style.background = b.style.borderColor = c; selected = b;
+    return;
+  }
+  if (!selected) { shakeOnly(b); return; }   // right tapped first: ask for a left word
+  check(selected, b);
+}
+
+function shakeOnly(b) { b.classList.remove("wrong"); void b.offsetWidth; b.classList.add("wrong"); setTimeout(() => b.classList.remove("wrong"), 450); }
+
+function check(l, r) {
+  const ok = l.dataset.id === r.dataset.id;
+  const line = drawLine(l, r, ok ? "ok" : "no");
+  if (ok) {
+    const color = COLORS[matched % COLORS.length];
+    line.style.stroke = color;
+    [l, r].forEach(x => { x.classList.remove("sel"); x.classList.add("done"); x.style.borderColor = color; x.style.background = color; });
+    selected = null; matched++;
+    if (matched === PER_ROUND) roundComplete();
+  } else {
+    board.classList.add("lock");
+    l.classList.add("wrong"); r.classList.add("wrong");
+    setTimeout(() => {
+      line.remove();
+      [l, r].forEach(x => x.classList.remove("wrong"));
+      clearSel(l); selected = null;
+      board.classList.remove("lock");
+    }, 500);
+  }
+}
+
+function drawLine(l, r, cls) {
+  const bb = board.getBoundingClientRect(), a = l.getBoundingClientRect(), c = r.getBoundingClientRect();
+  const el = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  el.setAttribute("x1", a.right - bb.left); el.setAttribute("y1", a.top + a.height/2 - bb.top);
+  el.setAttribute("x2", c.left - bb.left);  el.setAttribute("y2", c.top + c.height/2 - bb.top);
+  el.setAttribute("class", "draw " + cls);
+  el.dataset.l = l.dataset.id; el.dataset.r = r.dataset.id;
+  svg.appendChild(el);
+  return el;
+}
+
+// keep lines glued to the cards if the window is resized
+window.addEventListener("resize", () => {
+  svg.querySelectorAll("line.ok").forEach(el => {
+    const l = leftCol.querySelector(`[data-id="${el.dataset.l}"]`), r = rightCol.querySelector(`[data-id="${el.dataset.r}"]`);
+    const bb = board.getBoundingClientRect(), a = l.getBoundingClientRect(), c = r.getBoundingClientRect();
+    el.setAttribute("x1", a.right - bb.left); el.setAttribute("y1", a.top + a.height/2 - bb.top);
+    el.setAttribute("x2", c.left - bb.left);  el.setAttribute("y2", c.top + c.height/2 - bb.top);
+  });
+});
+
+function roundComplete() {
+  $("barFill").style.width = ((round+1)/ROUNDS*100) + "%";
+  celebrate(round === ROUNDS-1 ? "All done" : "Great");
+  setTimeout(showSpeaking, 1500);
+}
+
+function showSpeaking() {
+  const set = VERBS.slice(round*PER_ROUND, (round+1)*PER_ROUND);
+  $("chips").innerHTML = set.map(v => `<div class="chip">${v[0]}<span>→</span><b>${v[1]}</b></div>`).join("");
+  $("nextBtn").textContent = round === ROUNDS-1 ? "Finish" : "Next round";
+  $("lede").hidden = true; $("title").textContent = "Speaking"; show("speakScreen");
+}
+
+function celebrate(text) {
+  const msg = document.createElement("div"); msg.className = "cheer"; msg.textContent = text;
+  document.body.appendChild(msg); setTimeout(() => msg.remove(), 1300);
+}
+
+$("nextBtn").addEventListener("click", () => {
+  if (round === ROUNDS-1) { celebrate("Well done"); show("doneScreen"); $("barFill").style.width = "100%"; }
+  else { round++; startRound(); }
+});
+$("restartBtn").addEventListener("click", newGame);
+
+// new game: shuffle all 50 verbs once (no repeats, not alphabetical)
+function newGame() { VERBS = shuffle(ALL_VERBS); round = 0; startRound(); }
+newGame();
+</script>
+</body>
+</html>
