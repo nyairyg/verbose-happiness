@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+    :root {
+        --bg: #F6F4F8;
+        --text: #33303A;
+        --muted-text: #7D7885;
+        --item-bg: #E8E3EE;
+        --item-bg-hover: #DFD9E8;
+        --selected-bg: #D3CCE0;
+        --item-border: #C9C2D4;
+        --item-border-hover: #B5ADC4;
+        --matched-bg: #F4F1F8;
+        --matched-border: #DDD7E6;
+        --line: #A99FB8;
+    }
+
+    * {
+        box-sizing: border-box;
+    }
+
+    html,
+    body {
+        margin: 0;
+        padding: 0;
+    }
+
+    body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+        padding: 24px;
+    }
+
+    .instruction {
+        max-width: 1200px;
+        margin: 0 auto 18px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--item-border);
+        color: var(--muted-text);
+        font-size: 15px;
+        line-height: 1.4;
+    }
+
+    .match-board {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+        column-gap: clamp(48px, 7vw, 110px);
+        max-width: 1200px;
+        margin: 0 auto;
+        align-items: start;
+    }
+
+    .column {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .item {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        border: 1px solid var(--item-border);
+        border-radius: 4px;
+        background: var(--item-bg);
+        color: var(--text);
+        padding: 14px 16px;
+        font-size: 16px;
+        line-height: 1.4;
+        cursor: pointer;
+        user-select: none;
+        overflow-wrap: anywhere;
+        transition: background-color 0.15s ease,
+                    border-color 0.15s ease,
+                    color 0.15s ease;
+    }
+
+    .item:hover {
+        background: var(--item-bg-hover);
+        border-color: var(--item-border-hover);
+    }
+
+    .item.selected {
+        background: var(--selected-bg);
+        border-color: var(--item-border);
+        color: var(--text);
+    }
+
+    .item.matched {
+        background: var(--matched-bg);
+        border-color: var(--matched-border);
+        color: var(--muted-text);
+        cursor: default;
+        pointer-events: none;
+    }
+
+    .item.shake {
+        animation: shake 0.35s ease;
+    }
+
+    @keyframes shake {
+        0%, 100% {
+            transform: translateX(0);
+        }
+        20% {
+            transform: translateX(-5px);
+        }
+        40% {
+            transform: translateX(5px);
+        }
+        60% {
+            transform: translateX(-3px);
+        }
+        80% {
+            transform: translateX(3px);
+        }
+    }
+
+    .lines {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        overflow: visible;
+    }
+
+    .lines line {
+        stroke: var(--line);
+        stroke-width: 3;
+        stroke-linecap: round;
+        vector-effect: non-scaling-stroke;
+    }
+
+    .completion {
+        max-width: 900px;
+        margin: 0 auto;
+        display: none;
+    }
+
+    .completion.visible {
+        display: block;
+    }
+
+    .completion-title {
+        margin: 0 0 28px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--item-border);
+        font-size: 28px;
+        font-weight: 600;
+        color: var(--text);
+        letter-spacing: -0.01em;
+    }
+
+    .completion-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .completion-list li {
+        padding: 14px 0;
+        border-bottom: 1px solid var(--matched-border);
+        font-size: 16px;
+        line-height: 1.5;
+        color: var(--text);
+    }
+
+    .completion-list li:last-child {
+        border-bottom: none;
+    }
+
+    .completion-arrow {
+        color: var(--muted-text);
+        margin: 0 6px;
+    }
+
+    .completion-pair {
+        display: block;
+    }
+
+    .completion-left {
+        color: var(--text);
+    }
+
+    .completion-right {
+        color: var(--muted-text);
+    }
+
+    @media (max-width: 700px) {
+        body {
+            padding: 12px;
+        }
+
+        .instruction {
+            font-size: 14px;
+            margin-bottom: 14px;
+        }
+
+        .match-board {
+            grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+            column-gap: 28px;
+        }
+
+        .item {
+            font-size: 14px;
+            padding: 10px;
+        }
+
+        .completion-title {
+            font-size: 24px;
+        }
+
+        .completion-list li {
+            font-size: 14px;
+            padding: 12px 0;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .match-board {
+            grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+            column-gap: 16px;
+        }
+
+        .item {
+            font-size: 13px;
+            padding: 9px;
+        }
+
+        .completion-title {
+            font-size: 22px;
+        }
+
+        .completion-list li {
+            font-size: 13px;
+        }
+    }
+</style>
+</head>
+<body>
+<div class="instruction" id="instruction">Match each question with the correct word or pair. You can start from either column.</div>
+
+<div class="match-board" id="board">
+    <div class="column" id="leftColumn"></div>
+    <div class="column" id="rightColumn"></div>
+    <svg class="lines" id="lines" aria-hidden="true"></svg>
+</div>
+
+<div class="completion" id="completionScreen">
+    <h2 class="completion-title">Good work!</h2>
+    <ul class="completion-list" id="completionList"></ul>
+</div>
+
+<script>
+(() => {
+    const PAIRS = [
+        {
+            left: "Which pair works together?",
+            right: "boss and employee"
+        },
+        {
+            left: "Which pair promises to help guide a child through life?",
+            right: "godfather and godmother"
+        },
+        {
+            left: "Which pair is going to get married?",
+            right: "fiancee and fiance"
+        },
+        {
+            left: "Which pair involves one person learning from the other?",
+            right: "mentor and pupil"
+        },
+        {
+            left: "Which word describes people who play in the same sports team?",
+            right: "teammates"
+        },
+        {
+            left: "Which word describes people who go to the same class?",
+            right: "classmates"
+        },
+        {
+            left: "Which word describes a person who is part of a club?",
+            right: "member"
+        },
+        {
+            left: "Which word is a general word for 'someone who you do something with'?",
+            right: "partner"
+        }
+    ];
+
+    const board = document.getElementById("board");
+    const leftColumn = document.getElementById("leftColumn");
+    const rightColumn = document.getElementById("rightColumn");
+    const svg = document.getElementById("lines");
+    const instruction = document.getElementById("instruction");
+    const completionScreen = document.getElementById("completionScreen");
+    const completionList = document.getElementById("completionList");
+
+    const leftItems = PAIRS.map((pair, id) => ({
+        id,
+        text: pair.left
+    }));
+
+    const rightItems = PAIRS.map((pair, id) => ({
+        id,
+        text: pair.right
+    }));
+
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    let shuffledRight = shuffle([...rightItems]);
+
+    if (shuffledRight.every((item, index) => item.id === index)) {
+        [shuffledRight[0], shuffledRight[1]] = [shuffledRight[1], shuffledRight[0]];
+    }
+
+    const leftEls = new Map();
+    const rightEls = new Map();
+
+    const matchedLeftToRight = new Map();
+    const matchedRightToLeft = new Map();
+
+    let selected = null;
+    let resolvingWrong = false;
+    let completed = false;
+
+    function createItem(item, side) {
+        const el = document.createElement("div");
+        el.className = "item";
+        el.textContent = item.text;
+        el.dataset.id = item.id;
+        el.dataset.side = side;
+        return el;
+    }
+
+    leftItems.forEach((item) => {
+        const el = createItem(item, "left");
+        el.addEventListener("click", () => handleClick("left", item.id, el));
+        leftColumn.appendChild(el);
+        leftEls.set(item.id, el);
+    });
+
+    shuffledRight.forEach((item) => {
+        const el = createItem(item, "right");
+        el.addEventListener("click", () => handleClick("right", item.id, el));
+        rightColumn.appendChild(el);
+        rightEls.set(item.id, el);
+    });
+
+    function isMatched(side, id) {
+        return side === "left"
+            ? matchedLeftToRight.has(id)
+            : matchedRightToLeft.has(id);
+    }
+
+    function handleClick(side, id, el) {
+        if (completed) return;
+        if (resolvingWrong) return;
+        if (isMatched(side, id)) return;
+
+        if (!selected) {
+            selected = { side, id };
+            updateSelection();
+            return;
+        }
+
+        if (selected.side === side && selected.id === id) {
+            selected = null;
+            updateSelection();
+            return;
+        }
+
+        if (selected.side === side) {
+            selected = { side, id };
+            updateSelection();
+            return;
+        }
+
+        const first = selected;
+        const firstEl = first.side === "left"
+            ? leftEls.get(first.id)
+            : rightEls.get(first.id);
+
+        const secondEl = el;
+
+        let leftId;
+        let rightId;
+
+        if (first.side === "left") {
+            leftId = first.id;
+            rightId = id;
+        } else {
+            leftId = id;
+            rightId = first.id;
+        }
+
+        const isCorrect = leftId === rightId;
+
+        if (isCorrect) {
+            matchedLeftToRight.set(leftId, rightId);
+            matchedRightToLeft.set(rightId, leftId);
+            selected = null;
+            refreshAllStates();
+            drawLines();
+
+            if (matchedLeftToRight.size === PAIRS.length) {
+                finishExercise();
+            }
+        } else {
+            resolvingWrong = true;
+            selected = null;
+            updateSelection();
+
+            shake(firstEl);
+            shake(secondEl);
+
+            window.setTimeout(() => {
+                resolvingWrong = false;
+            }, 380);
+        }
+    }
+
+    function updateSelection() {
+        leftEls.forEach((el, id) => {
+            const isSel = selected && selected.side === "left" && selected.id === id;
+            el.classList.toggle("selected", isSel);
+        });
+
+        rightEls.forEach((el, id) => {
+            const isSel = selected && selected.side === "right" && selected.id === id;
+            el.classList.toggle("selected", isSel);
+        });
+    }
+
+    function refreshAllStates() {
+        leftEls.forEach((el, id) => {
+            el.classList.toggle("matched", matchedLeftToRight.has(id));
+            el.classList.toggle(
+                "selected",
+                selected && selected.side === "left" && selected.id === id
+            );
+        });
+
+        rightEls.forEach((el, id) => {
+            el.classList.toggle("matched", matchedRightToLeft.has(id));
+            el.classList.toggle(
+                "selected",
+                selected && selected.side === "right" && selected.id === id
+            );
+        });
+    }
+
+    function shake(el) {
+        el.classList.remove("shake");
+        void el.offsetWidth;
+        el.classList.add("shake");
+
+        window.setTimeout(() => {
+            el.classList.remove("shake");
+        }, 380);
+    }
+
+    function finishExercise() {
+        completed = true;
+        selected = null;
+
+        instruction.style.display = "none";
+        board.style.display = "none";
+
+        completionList.innerHTML = "";
+
+        leftItems.forEach((item) => {
+            const rightText = PAIRS[item.id].right;
+
+            const li = document.createElement("li");
+            li.className = "completion-pair";
+
+            const leftSpan = document.createElement("span");
+            leftSpan.className = "completion-left";
+            leftSpan.textContent = item.text;
+
+            const arrow = document.createElement("span");
+            arrow.className = "completion-arrow";
+            arrow.textContent = "→";
+
+            const rightSpan = document.createElement("span");
+            rightSpan.className = "completion-right";
+            rightSpan.textContent = rightText;
+
+            li.appendChild(leftSpan);
+            li.appendChild(arrow);
+            li.appendChild(rightSpan);
+
+            completionList.appendChild(li);
+        });
+
+        completionScreen.classList.add("visible");
+    }
+
+    function equalizeHeights() {
+        const all = [...leftEls.values(), ...rightEls.values()];
+
+        all.forEach((el) => {
+            el.style.height = "auto";
+        });
+
+        let maxHeight = 0;
+
+        for (const el of all) {
+            const h = el.getBoundingClientRect().height;
+            if (h > maxHeight) {
+                maxHeight = h;
+            }
+        }
+
+        if (maxHeight > 0) {
+            const rounded = Math.ceil(maxHeight);
+            all.forEach((el) => {
+                el.style.height = rounded + "px";
+            });
+        }
+
+        scheduleDraw();
+    }
+
+    function drawLines() {
+        const boardRect = board.getBoundingClientRect();
+
+        svg.setAttribute(
+            "viewBox",
+            `0 0 ${boardRect.width} ${boardRect.height}`
+        );
+        svg.setAttribute("preserveAspectRatio", "none");
+        svg.innerHTML = "";
+
+        matchedLeftToRight.forEach((rightId, leftId) => {
+            const leftEl = leftEls.get(leftId);
+            const rightEl = rightEls.get(rightId);
+
+            if (!leftEl || !rightEl) return;
+
+            const leftRect = leftEl.getBoundingClientRect();
+            const rightRect = rightEl.getBoundingClientRect();
+
+            const x1 = leftRect.right - boardRect.left;
+            const y1 = leftRect.top + leftRect.height / 2 - boardRect.top;
+            const x2 = rightRect.left - boardRect.left;
+            const y2 = rightRect.top + rightRect.height / 2 - boardRect.top;
+
+            const line = document.createElementNS(
+                "http://www.w3.org/2000/svg",
+                "line"
+            );
+
+            line.setAttribute("x1", x1);
+            line.setAttribute("y1", y1);
+            line.setAttribute("x2", x2);
+            line.setAttribute("y2", y2);
+
+            svg.appendChild(line);
+        });
+    }
+
+    let rafId = null;
+
+    function scheduleDraw() {
+        if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+        }
+
+        rafId = requestAnimationFrame(() => {
+            rafId = null;
+            if (!completed) {
+                drawLines();
+            }
+        });
+    }
+
+    let resizeTimer = null;
+
+    window.addEventListener("resize", () => {
+        scheduleDraw();
+
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+            if (!completed) {
+                equalizeHeights();
+            }
+        }, 100);
+    });
+
+    if ("ResizeObserver" in window) {
+        new ResizeObserver(() => {
+            if (!completed) {
+                scheduleDraw();
+            }
+        }).observe(board);
+    }
+
+    window.addEventListener("load", scheduleDraw);
+
+    requestAnimationFrame(() => {
+        equalizeHeights();
+    });
+
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+            equalizeHeights();
+        });
+    }
+})();
+</script>
+</body>
+</html>
