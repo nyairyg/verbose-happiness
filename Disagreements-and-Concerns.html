@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect the phrase with its function</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --page:            #FCFBF8;
+    --card:            #E6DFD3;
+    --card-hover:      #ECE6DC;
+    --selected:        #D6CCBC;
+    --selected-border: #CEC3B2;
+    --done-bg:         #F7F4EE;
+    --done-text:       #8F887D;
+    --rule:            #D8D0C3;
+    --rule-soft:       #E9E3D9;
+    --ink:             #2E2A25;
+    --muted:           #6E675E;
+    --line:            #8C9A85;
+    --card-h:          auto;
+  }
+
+  *{ box-sizing: border-box; }
+
+  html, body{ margin:0; padding:0; }
+
+  body{
+    background: var(--page);
+    color: var(--ink);
+    font-family: 'Bitter', Georgia, "Times New Roman", serif;
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    padding: clamp(24px, 5vw, 60px) clamp(16px, 4vw, 40px) clamp(48px, 8vw, 96px);
+  }
+
+  .wrap{ max-width: 1060px; margin: 0 auto; }
+
+  /* ---------- Header ---------- */
+
+  .head{ margin-bottom: clamp(22px, 3.5vw, 38px); }
+
+  .title{
+    font-family: 'Bitter', Georgia, "Times New Roman", serif;
+    font-weight: 400;
+    font-size: clamp(1.35rem, 2.6vw, 1.75rem);
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    margin: 0 0 10px;
+    color: var(--ink);
+  }
+
+  .instruction{
+    margin: 0;
+    max-width: 62ch;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+
+  /* ---------- Board ---------- */
+
+  .board{
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: clamp(34px, 7vw, 118px);
+    align-items: start;
+  }
+
+  .lines{
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+    overflow: visible;
+  }
+
+  .link{
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .link--new{ animation: linkIn 0.42s ease both; }
+
+  @keyframes linkIn{
+    from{ opacity: 0; }
+    to{ opacity: 1; }
+  }
+
+  .col{
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  /* ---------- Cards ---------- */
+
+  .card{
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: var(--card-h, auto);
+    margin: 0;
+    padding: 14px 18px;
+    font: inherit;
+    font-size: 0.95rem;
+    line-height: 1.38;
+    text-align: left;
+    color: var(--ink);
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background-color .22s ease, color .22s ease, border-color .22s ease;
+    -webkit-tap-highlight-color: transparent;
+    appearance: none;
+  }
+
+  .card:hover:not(.is-done):not(.is-selected){
+    background: var(--card-hover);
+  }
+
+  .card:focus-visible{
+    outline: 2px solid #C6BCA9;
+    outline-offset: 2px;
+  }
+
+  /* Selected — neutral, quiet, clearly not "correct" */
+  .card.is-selected{
+    background: var(--selected);
+    border-color: var(--selected-border);
+  }
+
+  /* Correct / connected — lighter, muted, finished */
+  .card.is-done{
+    background: var(--done-bg);
+    border-color: var(--rule-soft);
+    color: var(--done-text);
+    cursor: default;
+  }
+
+  /* Incorrect */
+  .card.is-shake{ animation: shake .42s ease; }
+
+  @keyframes shake{
+    0%   { transform: translateX(0); }
+    15%  { transform: translateX(-5px); }
+    32%  { transform: translateX(4px); }
+    48%  { transform: translateX(-3px); }
+    64%  { transform: translateX(2px); }
+    82%  { transform: translateX(-1px); }
+    100% { transform: translateX(0); }
+  }
+
+  /* ---------- Exercise fade-out ---------- */
+
+  .exercise{ transition: opacity .42s ease; }
+  .exercise.is-fading{ opacity: 0; pointer-events: none; }
+
+  /* ---------- Results screen ---------- */
+
+  .results{
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity .5s ease, transform .5s ease;
+  }
+
+  .results.is-visible{
+    opacity: 1;
+    transform: none;
+  }
+
+  .results-title{
+    font-family: 'Bitter', Georgia, "Times New Roman", serif;
+    font-weight: 400;
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    margin: 0 0 clamp(22px, 3vw, 34px);
+    color: var(--ink);
+  }
+
+  .results-list{
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  .results-list li{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 14px;
+    align-items: baseline;
+    padding: 15px 0;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.95rem;
+    line-height: 1.45;
+  }
+
+  .r-left{ color: var(--ink); }
+
+  .r-arrow{
+    color: #A9A196;
+    font-size: 0.9rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .r-right{ color: var(--muted); }
+
+  /* ---------- Responsive ---------- */
+
+  @media (max-width: 640px){
+    .card{
+      font-size: 0.875rem;
+      padding: 12px 14px;
+      border-radius: 6px;
+    }
+    .col{ gap: 8px; }
+    .board{ gap: clamp(30px, 9vw, 60px); }
+
+    .results-list li{
+      grid-template-columns: minmax(0, 1fr);
+      gap: 3px;
+      padding: 14px 0;
+    }
+    .r-arrow{
+      display: block;
+      transform: rotate(90deg);
+      transform-origin: left center;
+      margin: 3px 0 3px 1px;
+      color: #B4ACA1;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="exercise" id="exercise">
+
+    <header class="head">
+      <h1 class="title">Connect the phrase with its function</h1>
+      <p class="instruction">
+        Match each function in the left column with the phrase that performs it in the right column.
+        You can start from either column — click one item, then click its match.
+        Click a selected item again to cancel.
+      </p>
+    </header>
+
+    <div class="board" id="board">
+      <svg class="lines" id="lines" aria-hidden="true"></svg>
+      <div class="col" id="colLeft"></div>
+      <div class="col" id="colRight"></div>
+    </div>
+
+  </div>
+
+  <section class="results" id="results" hidden aria-live="polite">
+    <h2 class="results-title">Well done!</h2>
+    <ul class="results-list" id="resultsList"></ul>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ------------------------------------------------------------------
+     Content
+     ------------------------------------------------------------------ */
+
+  var PAIRS = [
+    { id: 'p1',  left: 'You politely disagree',
+                 right: "\"I'm not sure I entirely agree with that.\"" },
+    { id: 'p2',  left: 'You express a different perspective',
+                 right: "\"I see things slightly differently.\"" },
+    { id: 'p3',  left: 'You acknowledge the point',
+                 right: "\"I understand where you're coming from.\"" },
+    { id: 'p4',  left: 'You partly agree',
+                 right: "\"I agree to some extent, but...\"" },
+    { id: 'p5',  left: 'You introduce your own point of view',
+                 right: "\"From my perspective...\"" },
+    { id: 'p6',  left: 'You refer to what someone else has said',
+                 right: "\"From what [Sam] has told me...\"" },
+    { id: 'p7',  left: 'You express your worries',
+                 right: "\"My main concern is that...\"" },
+    { id: 'p8',  left: 'You challenge an assumption',
+                 right: "\"I'm not sure that's necessarily the case.\"" },
+    { id: 'p9',  left: 'You ask for evidence to support the point',
+                 right: "\"What makes you think that might be the case?\"" },
+    { id: 'p10', left: 'You point out a contradiction as per other source',
+                 right: "\"That doesn't quite match what [Sam]'s been telling me.\"" },
+    { id: 'p11', left: 'You suggest looking for another explanation',
+                 right: "\"Could there be another reason for this?\"" },
+    { id: 'p12', left: 'You ask the other party to rethink their position or decision',
+                 right: "\"Would you be willing to reconsider that?\"" },
+    { id: 'p13', left: 'You suggest an alternative',
+                 right: "\"Perhaps we could look at another approach.\"" },
+    { id: 'p14', left: 'You insist on a specific issue',
+                 right: "\"I do think this needs to be addressed.\"" },
+    { id: 'p15', left: 'You bring the conversation back to the issue',
+                 right: "\"I'd like to focus on what's actually happening...\"" }
+  ];
+
+  /* ------------------------------------------------------------------
+     Elements & state
+     ------------------------------------------------------------------ */
+
+  var exercise     = document.getElementById('exercise');
+  var board        = document.getElementById('board');
+  var svg          = document.getElementById('lines');
+  var colLeft      = document.getElementById('colLeft');
+  var colRight     = document.getElementById('colRight');
+  var results      = document.getElementById('results');
+  var resultsList  = document.getElementById('resultsList');
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  var els = { left: new Map(), right: new Map() };
+  var paths = new Map();
+
+  var selected = null;
+  var matched = new Set();
+  var locked = false;
+  var finished = false;
+
+  /* ------------------------------------------------------------------
+     Helpers
+     ------------------------------------------------------------------ */
+
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+
+  function makeCard(text, side, pairId) {
+    var el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'card';
+    el.dataset.side = side;
+    el.dataset.pair = pairId;
+    el.textContent = text;
+    el.addEventListener('click', function () { onCardClick(el); });
+    return el;
+  }
+
+  /* ------------------------------------------------------------------
+     Render
+     ------------------------------------------------------------------ */
+
+  function render() {
+    colLeft.innerHTML = '';
+    colRight.innerHTML = '';
+    els.left.clear();
+    els.right.clear();
+
+    PAIRS.forEach(function (p) {
+      var el = makeCard(p.left, 'left', p.id);
+      els.left.set(p.id, el);
+      colLeft.appendChild(el);
+    });
+
+    var originalOrder = PAIRS.map(function (p) { return p.id; }).join(',');
+    var order = shuffle(PAIRS.map(function (p) { return p.id; }));
+    var guard = 0;
+    while (order.join(',') === originalOrder && guard++ < 60) {
+      order = shuffle(PAIRS.map(function (p) { return p.id; }));
+    }
+
+    order.forEach(function (id) {
+      var p = PAIRS.filter(function (x) { return x.id === id; })[0];
+      var el = makeCard(p.right, 'right', id);
+      els.right.set(id, el);
+      colRight.appendChild(el);
+    });
+  }
+
+  /* ------------------------------------------------------------------
+     Equal heights for every cell
+     ------------------------------------------------------------------ */
+
+  function equalizeHeights() {
+    var cards = board.querySelectorAll('.card');
+    if (!cards.length) return;
+
+    document.documentElement.style.setProperty('--card-h', 'auto');
+
+    var max = 0;
+    for (var i = 0; i < cards.length; i++) {
+      var h = cards[i].getBoundingClientRect().height;
+      if (h > max) max = h;
+    }
+
+    document.documentElement.style.setProperty('--card-h', Math.ceil(max) + 'px');
+  }
+
+  /* ------------------------------------------------------------------
+     Connector lines
+     ------------------------------------------------------------------ */
+
+  function drawLines() {
+    var boardRect = board.getBoundingClientRect();
+
+    matched.forEach(function (id) {
+      var l = els.left.get(id);
+      var r = els.right.get(id);
+      if (!l || !r) return;
+
+      var lr = l.getBoundingClientRect();
+      var rr = r.getBoundingClientRect();
+
+      var x1 = lr.right - boardRect.left;
+      var y1 = lr.top + lr.height / 2 - boardRect.top;
+      var x2 = rr.left - boardRect.left;
+      var y2 = rr.top + rr.height / 2 - boardRect.top;
+
+      var dx = Math.max(26, (x2 - x1) * 0.45);
+      var d = 'M ' + x1 + ' ' + y1 +
+              ' C ' + (x1 + dx) + ' ' + y1 + ', ' +
+                      (x2 - dx) + ' ' + y2 + ', ' +
+                      x2 + ' ' + y2;
+
+      var path = paths.get(id);
+      var isNew = false;
+
+      if (!path) {
+        path = document.createElementNS(SVG_NS, 'path');
+        path.setAttribute('class', 'link');
+        svg.appendChild(path);
+        paths.set(id, path);
+        isNew = true;
+      }
+
+      path.setAttribute('d', d);
+
+      if (isNew) {
+        path.classList.add('link--new');
+        (function (p) {
+          setTimeout(function () { p.classList.remove('link--new'); }, 460);
+        })(path);
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------
+     Selection / matching logic
+     ------------------------------------------------------------------ */
+
+  function select(el) {
+    selected = el;
+    el.classList.add('is-selected');
+  }
+
+  function deselect() {
+    if (selected) selected.classList.remove('is-selected');
+    selected = null;
+  }
+
+  function onCardClick(el) {
+    if (locked || finished) return;
+    if (el.classList.contains('is-done')) return;
+
+    if (!selected) {
+      select(el);
+      return;
+    }
+
+    if (selected === el) {
+      deselect();
+      return;
+    }
+
+    if (selected.dataset.side === el.dataset.side) {
+      deselect();
+      select(el);
+      return;
+    }
+
+    if (selected.dataset.pair === el.dataset.pair) {
+      connect(selected, el);
+    } else {
+      wrong(selected, el);
+    }
+  }
+
+  function connect(a, b) {
+    var id = a.dataset.pair;
+
+    a.classList.remove('is-selected');
+    b.classList.remove('is-selected');
+
+    a.classList.add('is-done');
+    b.classList.add('is-done');
+    a.setAttribute('aria-disabled', 'true');
+    b.setAttribute('aria-disabled', 'true');
+
+    matched.add(id);
+    selected = null;
+
+    drawLines();
+
+    if (matched.size === PAIRS.length) {
+      finished = true;
+      setTimeout(finish, 620);
+    }
+  }
+
+  function wrong(a, b) {
+    locked = true;
+
+    a.classList.add('is-shake');
+    b.classList.add('is-shake');
+
+    setTimeout(function () {
+      a.classList.remove('is-shake');
+      b.classList.remove('is-shake');
+      a.classList.remove('is-selected');
+      b.classList.remove('is-selected');
+      selected = null;
+      locked = false;
+    }, 440);
+  }
+
+  /* ------------------------------------------------------------------
+     Completion screen
+     ------------------------------------------------------------------ */
+
+  function finish() {
+    exercise.classList.add('is-fading');
+
+    setTimeout(function () {
+      exercise.hidden = true;
+
+      resultsList.innerHTML = '';
+      PAIRS.forEach(function (p) {
+        var li = document.createElement('li');
+
+        var a = document.createElement('span');
+        a.className = 'r-left';
+        a.textContent = p.left;
+
+        var arrow = document.createElement('span');
+        arrow.className = 'r-arrow';
+        arrow.textContent = '\u2192';
+
+        var b = document.createElement('span');
+        b.className = 'r-right';
+        b.textContent = p.right;
+
+        li.appendChild(a);
+        li.appendChild(arrow);
+        li.appendChild(b);
+        resultsList.appendChild(li);
+      });
+
+      results.hidden = false;
+      void results.offsetWidth;
+      results.classList.add('is-visible');
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 440);
+  }
+
+  /* ------------------------------------------------------------------
+     Layout sync
+     ------------------------------------------------------------------ */
+
+  var rafId = null;
+
+  function syncLayout() {
+    equalizeHeights();
+    drawLines();
+  }
+
+  function scheduleSync() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(function () {
+      rafId = null;
+      syncLayout();
+    });
+  }
+
+  window.addEventListener('resize', scheduleSync);
+  window.addEventListener('orientationchange', scheduleSync);
+
+  if ('ResizeObserver' in window) {
+    var ro = new ResizeObserver(function () { scheduleSync(); });
+    ro.observe(board);
+  }
+
+  /* ------------------------------------------------------------------
+     Init
+     ------------------------------------------------------------------ */
+
+  render();
+
+  requestAnimationFrame(function () {
+    syncLayout();
+  });
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { scheduleSync(); });
+  }
+
+  setTimeout(scheduleSync, 400);
+
+})();
+</script>
+
+</body>
+</html>
