@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alive or Dead</title>
+<meta name="claude:search" content="A minimalist English speaking game for practising present simple and past simple. Two circles, ALIVE and DEAD, hold five famous people each. Press shuffle to draw a random person, then talk about them using ten cue prompts with checkboxes. Olive and pink circles, serif type.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --alive:#e6e3c3; --alive-ink:#8a8650;
+    --dead:#f4c8bc;  --dead-ink:#b8715f;
+    --ink:#1c1c1c; --mute:#9a9a9a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#fff;color:var(--ink);font-family:'Libre Baskerville',Georgia,serif}
+  body{min-height:100vh;display:flex;flex-direction:column;align-items:center}
+  .screen{display:none;width:100%;max-width:980px;padding:40px 24px 56px;flex-direction:column;align-items:center}
+  .screen.on{display:flex}
+  button{font:inherit;cursor:pointer}
+
+  /* ---------- home ---------- */
+  .circles{display:flex;gap:40px;justify-content:center;flex-wrap:wrap;width:100%}
+  .circle{width:min(400px,86vw);aspect-ratio:1;border-radius:50%;border:12px solid var(--c);
+    display:flex;flex-direction:column;align-items:center;padding-top:9%;transition:box-shadow .3s}
+  .circle.alive{--c:var(--alive)} .circle.dead{--c:var(--dead)}
+  .circle h2{margin:0 0 6%;font-weight:400;font-size:clamp(22px,3.4vw,32px);letter-spacing:.03em}
+  .names{list-style:none;margin:0;padding:0;text-align:center;display:flex;flex-direction:column;gap:clamp(6px,1.6vw,14px)}
+  .names li{font-size:clamp(14px,2vw,18px);transition:all .15s;padding:1px 10px;border-radius:20px}
+  .names li.done{color:#c8c8c8;text-decoration:line-through}
+  .names li.flash{background:var(--c-soft);}
+  .alive .names li.flash,.alive .names li.pick{background:var(--alive)}
+  .dead  .names li.flash,.dead  .names li.pick{background:var(--dead)}
+  .names li.pick{transform:scale(1.12);font-weight:700}
+  .actions{margin-top:44px;display:flex;flex-direction:column;align-items:center;gap:18px}
+  .shuffle{background:#fff;border:1.5px solid var(--ink);border-radius:40px;padding:14px 44px;font-size:17px;letter-spacing:.04em;transition:all .2s}
+  .shuffle:hover{background:var(--ink);color:#fff}
+  .shuffle:disabled{opacity:.35;pointer-events:none}
+  .counter{font-size:13px;color:var(--mute)}
+  .reset{background:none;border:none;color:var(--mute);font-size:12px;text-decoration:underline;padding:0}
+  .finished{font-size:20px;font-style:italic;margin:0}
+
+  /* ---------- card ---------- */
+  #card{max-width:680px;align-items:stretch}
+  .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}
+  .back{background:none;border:none;font-size:14px;color:var(--mute);padding:0}
+  .back:hover{color:var(--ink)}
+  .tag{font-size:13px;letter-spacing:.2em;padding:6px 16px;border-radius:30px}
+  .tag.alive{background:var(--alive)} .tag.dead{background:var(--dead)}
+  .person{font-size:clamp(34px,7vw,52px);font-weight:400;margin:0 0 6px;line-height:1.1}
+  .lead{margin:0 0 34px}
+  .group{margin-bottom:28px}
+  .group h3{margin:0 0 10px;font-weight:400;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--mute);
+    border-bottom:1px solid #eee;padding-bottom:8px}
+  .group h3 b{color:var(--ink);font-weight:700}
+  .cue{display:flex;align-items:center;gap:16px;padding:11px 4px;font-size:18px;cursor:pointer;user-select:none}
+  .cue input{position:absolute;opacity:0;pointer-events:none}
+  .box{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;transition:all .15s}
+  .box svg{width:13px;height:13px;opacity:0;stroke:#fff}
+  .cue input:checked + .box{background:var(--c);border-color:var(--c)}
+  .cue input:checked + .box svg{opacity:1}
+  .cue input:checked ~ .txt{color:#b5b5b5;text-decoration:line-through}
+  .cue input:focus-visible + .box{outline:2px solid var(--ink);outline-offset:3px}
+  #card.alive{--c:var(--alive-ink)} #card.dead{--c:var(--dead-ink)}
+  .cue .txt em{color:var(--mute);font-style:normal}
+  .foot{display:flex;justify-content:center;min-height:64px;margin-top:8px}
+  .done-btn{background:var(--ink);color:#fff;border:none;border-radius:40px;padding:15px 48px;font-size:17px;letter-spacing:.04em;
+    animation:pop .3s ease}
+  @keyframes pop{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+</style>
+</head>
+<body>
+
+<section id="home" class="screen on">
+  <div class="circles">
+    <div class="circle alive" id="c-alive"><h2>ALIVE</h2><ul class="names" id="n-alive"></ul></div>
+    <div class="circle dead"  id="c-dead"><h2>DEAD</h2><ul class="names" id="n-dead"></ul></div>
+  </div>
+  <div class="actions">
+    <p class="finished" id="finished" hidden>All ten are done. Well done!</p>
+    <button class="shuffle" id="shuffle">Shuffle</button>
+    <div class="counter" id="counter"></div>
+    <button class="reset" id="reset">start over</button>
+  </div>
+</section>
+
+<section id="card" class="screen">
+  <div class="topbar">
+    <span class="tag" id="tag"></span>
+  </div>
+  <h1 class="person" id="pname"></h1>
+  <p class="lead" id="plead"></p>
+  <div class="group"><h3 id="h-status"></h3><div id="l-status"></div></div>
+  <div class="group"><h3 id="h-action"></h3><div id="l-action"></div></div>
+  <div class="foot" id="foot"></div>
+</section>
+
+<script>
+const PEOPLE = [
+  // ---------------- ALIVE: present ----------------
+  {id:'shakira', name:'Shakira', side:'alive',
+   status:['a singer','from Colombia','a mother of two','famous all over the world','a Latin pop star'],
+   action:['live / in Miami','sing / in Spanish and English','tour / often','dance / on stage','help / children (charity)']},
+  {id:'messi', name:'Lionel Messi', side:'alive',
+   status:['a footballer','from Argentina','married','a father of three','a World Cup winner'],
+   action:['play / for Inter Miami','live / in the USA','score / lots of goals','wear / number 10','train / every day']},
+  {id:'beyonce', name:'Beyoncé', side:'alive',
+   status:['a singer','from the USA','married to Jay-Z','a mother of three','a global superstar'],
+   action:['sing and dance / on stage','tour / around the world','write / her own songs','win / many Grammy Awards','perform / for huge crowds']},
+  {id:'ronaldo', name:'Cristiano Ronaldo', side:'alive',
+   status:['a footballer','from Portugal','a father of five','very rich','the captain of Portugal'],
+   action:['play / in Saudi Arabia','score / lots of goals','train / every day','post / photos on Instagram','break / records']},
+  {id:'gates', name:'Bill Gates', side:'alive',
+   status:['a businessman','from the USA','a father of three','divorced','one of the richest people'],
+   action:['give / money to charity','read / a lot of books','work / on health projects','invest / in new technology','talk / about the future']},
+
+  // ---------------- DEAD: past ----------------
+  {id:'darwin', name:'Charles Darwin', side:'dead',
+   status:['a scientist','from England','married to Emma','a father of ten','famous for evolution'],
+   action:['travel / on the Beagle','visit / the Galápagos Islands','collect / plants and animals','write / On the Origin of Species','live / in Down House in Kent']},
+  {id:'einstein', name:'Albert Einstein', side:'dead',
+   status:['a physicist','from Germany','a genius','a Nobel Prize winner','a violin lover'],
+   action:['develop / the theory of relativity','move / to the USA','play / the violin','work / at Princeton','wear / no socks']},
+  {id:'mj', name:'Michael Jackson', side:'dead',
+   status:['a singer','from the USA','the King of Pop','a father of three','a great dancer'],
+   action:['sing / in the Jackson 5 as a child','release / the album Thriller','dance / the moonwalk','wear / one white glove','live / at Neverland Ranch']},
+  {id:'marilyn', name:'Marilyn Monroe', side:'dead',
+   status:['an actress','from the USA','blonde and beautiful','married three times','a Hollywood icon'],
+   action:['work / as a model','star / in Some Like It Hot','sing / Happy Birthday to President Kennedy','change / her name from Norma Jeane','live / in Los Angeles']},
+  {id:'jobs', name:'Steve Jobs', side:'dead',
+   status:['a businessman','from the USA','a co-founder of Apple','married','a perfectionist'],
+   action:['start / Apple in a garage','wear / a black turtleneck','present / the first iPhone','buy / Pixar','give / famous speeches']}
+];
+
+const KEY='alive-or-dead-done';
+let done=[];
+try{done=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(done))}catch(e){}};
+const $=id=>document.getElementById(id);
+let current=null;
+
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));window.scrollTo(0,0)}
+
+function renderHome(){
+  for(const side of ['alive','dead']){
+    const ul=$('n-'+side);ul.innerHTML='';
+    PEOPLE.filter(p=>p.side===side).forEach(p=>{
+      const li=document.createElement('li');li.textContent=p.name;li.dataset.id=p.id;
+      if(done.includes(p.id))li.classList.add('done');
+      ul.appendChild(li);
+    });
+  }
+  const left=PEOPLE.filter(p=>!done.includes(p.id)).length;
+  $('counter').textContent=left?`${PEOPLE.length-left} of ${PEOPLE.length} done`:'';
+  $('shuffle').hidden=!left;
+  $('finished').hidden=!!left;
+  $('reset').hidden=!done.length;
+}
+
+let shuffling=false;
+$('shuffle').onclick=()=>{
+  if(shuffling)return;
+  const pool=PEOPLE.filter(p=>!done.includes(p.id));
+  if(!pool.length)return;
+  shuffling=true;$('shuffle').disabled=true;
+  const final=pool[Math.floor(Math.random()*pool.length)];
+  const lis=id=>document.querySelector(`.names li[data-id="${id}"]`);
+  let last=null,n=0;
+  const t=setInterval(()=>{
+    if(last)last.classList.remove('flash');
+    const p=pool[Math.floor(Math.random()*pool.length)];
+    last=lis(p.id);last.classList.add('flash');
+    if(++n>14){
+      clearInterval(t);last.classList.remove('flash');
+      lis(final.id).classList.add('pick');
+      setTimeout(()=>{shuffling=false;$('shuffle').disabled=false;openCard(final.id)},700);
+    }
+  },85);
+};
+
+$('reset').onclick=()=>{
+  done=[];save();renderHome();
+};
+
+function openCard(id){
+  current=PEOPLE.find(p=>p.id===id);
+  const alive=current.side==='alive';
+  const card=$('card');card.className='screen on '+current.side;
+  $('tag').className='tag '+current.side;$('tag').textContent=alive?'ALIVE':'DEAD';
+  $('pname').textContent=current.name;
+  $('h-status').innerHTML='<b>Status</b>';
+  $('h-action').innerHTML='<b>Actions</b>';
+  const build=(arr,host)=>{
+    const el=$(host);el.innerHTML='';
+    arr.forEach(txt=>{
+      const lab=document.createElement('label');lab.className='cue';
+      const parts=txt.split(' / ');
+      const html=parts.length>1?`<b style="font-weight:700">${parts[0]}</b> <em>/</em> ${parts[1]}`:txt;
+      lab.innerHTML=`<input type="checkbox"><span class="box"><svg viewBox="0 0 12 12" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5l3 3 5-6.5"/></svg></span><span class="txt">${html}</span>`;
+      lab.querySelector('input').addEventListener('change',check);
+      el.appendChild(lab);
+    });
+  };
+  build(current.status,'l-status');build(current.action,'l-action');
+  $('foot').innerHTML='';
+  show('card');
+}
+
+function check(){
+  const boxes=[...document.querySelectorAll('#card input')];
+  const all=boxes.every(b=>b.checked);
+  const foot=$('foot');
+  if(all&&!foot.firstChild){
+    const b=document.createElement('button');b.className='done-btn';b.textContent='All done';
+    b.onclick=()=>{if(!done.includes(current.id))done.push(current.id);save();renderHome();show('home')};
+    foot.appendChild(b);
+  }else if(!all){foot.innerHTML=''}
+}
+
+renderHome();
+</script>
+</body>
+</html>
