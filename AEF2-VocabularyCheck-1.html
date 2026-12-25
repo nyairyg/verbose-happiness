@@ -119,29 +119,34 @@ const LEVELS = [
     [24, "Did you fix the [tap]?", "Yes, it [seems] to work now."],
     [25, "Can you [pick up] the package?", "Sure. I'll take it when I go out."],
     [26, "Is there [enough] water in the jug?", "No, it's almost [empty]."],
-    [27, "Why are you so tired?", "I've been trying to fix the kitchen [cupboard] all morning."]
+    [27, "Why are you so tired?", "I've been trying to fix the kitchen [cupboard] all morning."],
+    [28, "Can you [turn on] the heating? It's really cold in here.", "Sure. I'll close the window too."],
+    [29, "Where should I put this chair?", "Put it in the [corner], next to the window."],
+    [30, "Have you washed the dishes?", "Yes, I've [already] washed them."]
   ],
   [
-    [28, "Do you [fancy] going to the beach?", "I'd love to, but I'm still tired."],
-    [29, "How much does this bag [cost]?", "I'm not sure. Let's ask the [shop assistant]."],
-    [30, "Did you win the [competition]?", "Yes! I still can't believe it."],
-    [31, "Do you want to [explore] the city tomorrow?", "Definitely. I've already found a few [attractions]."],
-    [32, "Why did you [sell] your old phone?", "I wanted to buy a better one."],
-    [33, "You seem [embarrassed]. What's wrong?", "I think I sent the message to the wrong person."],
-    [34, "Have you learned how to use this app?", "[almost]. I just need to learn how to [upload] files."],
-    [35, "Do you want to come with us?", "I'd love to, but I don't feel [comfortable] in big groups."]
+    [31, "Do you [fancy] going to the beach?", "I'd love to, but I'm still tired."],
+    [32, "How much does this bag [cost]?", "I'm not sure. Let's ask the [shop assistant]."],
+    [33, "Did you win the [competition]?", "Yes! I still can't believe it."],
+    [34, "Do you want to [explore] the city tomorrow?", "Definitely. I've already found a few [attractions]."],
+    [35, "Why did you [sell] your old phone?", "I wanted to buy a better one."],
+    [36, "You seem [embarrassed]. What's wrong?", "I think I sent the message to the wrong person."],
+    [37, "Have you learned how to use this app?", "[almost]. I just need to learn how to [upload] files."],
+    [38, "Do you want to come with us?", "I'd love to, but I don't feel [comfortable] in big groups."],
+    [39, "Are you [scared] of big dogs?", "A little, but yours looks very friendly."],
+    [40, "Did you [send] Anna an invitation to the party?", "Yes, but she hasn't replied yet."]
   ],
   [
-    [36, "Are you still waiting for the bus?", "Yes, it should [arrive] in a few minutes."],
-    [37, "Can you turn the TV [down]?", "Sure. Is it too [loud]?"],
-    [38, "Did you [forget] to buy bread?", "Yes, I'm sorry. I'll go and get some now."],
-    [39, "Why don't you [follow] the instructions?", "I am, but I don't understand the last step."],
-    [40, "Can you [pass] me the salt?", "Here you are. Do you need anything else?"],
-    [41, "Does this hotel [seem] comfortable?", "Yes, and it's close to the beach."],
-    [42, "Have you arrived at the station?", "Yes, I'm [across from] the main entrance."],
-    [43, "Can you [upload] the document?", "I'm trying, but the internet is still very [slow]."],
-    [44, "Do you [fancy] a cup of tea?", "Yes, but can you [boil] some water first?"],
-    [45, "Did you take your [luggage]?", "Yes, I've got everything. Let's go!"]
+    [41, "Are you still waiting for the bus?", "Yes, it should [arrive] in a few minutes."],
+    [42, "Can you turn the TV [down]?", "Sure. Is it too [loud]?"],
+    [43, "Did you [forget] to buy bread?", "Yes, I'm sorry. I'll go and get some now."],
+    [44, "Why don't you [follow] the instructions?", "I am, but I don't understand the last step."],
+    [45, "Can you [pass] me the salt?", "Here you are. Do you need anything else?"],
+    [46, "Does this hotel [seem] comfortable?", "Yes, and it's close to the beach."],
+    [47, "Have you arrived at the station?", "Yes, I'm [across from] the main entrance."],
+    [48, "Can you [upload] the document?", "I'm trying, but the internet is still very [slow]."],
+    [49, "Do you [fancy] a cup of tea?", "Yes, but can you [boil] some water first?"],
+    [50, "Did you take your [luggage]?", "Yes, I've got everything. Let's go!"]
   ]
 ];
 
@@ -149,7 +154,7 @@ const $ = id => document.getElementById(id);
 const bank = $("bank"), list = $("list"), go = $("go");
 let level = 0, picked = null, drag = null, passed = false;
 
-const KEY = "word-sort-v1";
+const KEY = "word-sort-v2";
 
 function read() {
   try {
