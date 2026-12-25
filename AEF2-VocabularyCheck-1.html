@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Sort</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fdfbf8; --surface: #fff; --soft: #faf6f0; --line: #f1ebe1; --edge: #e8ddcd;
+    --ink: #55463b; --muted: #7d6d60; --accent: #b08a6c; --accent-deep: #94715a;
+    --ok: #24734f; --ok-soft: #e4f3ea; --ok-line: #8cc5a6; --bad: #a9433f; --bad-soft: #f9e9e8;
+    --zigzag: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='20'%3E%3Cpath d='M0 13L16 7L32 13' fill='none' stroke='%23ede3d4' stroke-width='2'/%3E%3C/svg%3E");
+    --display: "Bricolage Grotesque", "Manrope", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  body { background: var(--bg) var(--zigzag) fixed; color: var(--ink); font: 400 15px/1.5 Manrope, system-ui, sans-serif; padding-bottom: 32px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+  h1 { font-family: var(--display); font-weight: 700; line-height: 1.15; letter-spacing: -.01em; }
+
+  .screen { min-height: calc(100vh - 32px); padding-top: 32px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 22px; text-align: center; }
+  .screen h1 { font-size: clamp(32px, 6vw, 48px); }
+  .screen p { color: var(--muted); font-size: 17px; }
+  .demo { display: flex; align-items: center; gap: 8px; font: 700 20px var(--display); }
+  .demo .chip { cursor: default; font-family: Manrope, system-ui, sans-serif; transform: rotate(-4deg); }
+
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg) var(--zigzag) fixed; padding: 12px 0 10px; }
+  nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 10px; }
+  nav span { height: 6px; background: #efe7dc; }
+  nav span.done { background: var(--ok); }
+  nav span.now { background: var(--accent); }
+
+  #bank { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 8px; min-height: 54px; }
+
+  .chip { font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--ink); background: var(--surface); border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 3px 0 var(--edge); padding: 6px 13px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; white-space: nowrap; }
+  .chip:hover { border-color: var(--accent); box-shadow: 0 3px 0 var(--accent); }
+  .chip.picked { border-color: var(--accent); box-shadow: 0 3px 0 var(--accent); background: var(--soft); }
+  .chip.dragging { opacity: .25; }
+  .chip.ghost { position: fixed; z-index: 20; pointer-events: none; transform: rotate(2deg) scale(1.06); box-shadow: 0 14px 26px -8px rgba(58,45,36,.45); }
+  .chip:focus-visible, .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  #list { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--rows), auto); grid-auto-flow: column; gap: 8px; margin-top: 4px; }
+  @media (max-width: 929px) { #list { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row; } }
+  .card { display: grid; grid-template-columns: 28px 1fr; background: var(--surface); border: 1px solid var(--line); padding: 6px 14px; }
+  .num { color: var(--muted); font-size: 13px; line-height: 32px; }
+  .line { line-height: 32px; }
+  .line b { font-weight: 700; color: var(--accent); margin-right: 8px; }
+
+  .gap { display: inline-flex; vertical-align: middle; align-items: center; justify-content: center; min-width: 88px; height: 28px; margin: 0 2px; border-radius: 10px; border: 2px dashed #e2d5c3; background: var(--soft); cursor: pointer; }
+  .gap.over { border-color: var(--accent); }
+  .gap.full { border: 0; min-width: 0; background: none; }
+  .gap .chip { height: 26px; margin-bottom: 2px; padding: 0 11px; box-shadow: 0 2px 0 var(--edge); }
+  .gap.ok .chip { background: var(--ok-soft); color: var(--ok); border-color: var(--ok-line); box-shadow: 0 2px 0 var(--ok-line); }
+  .gap.no .chip { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); box-shadow: 0 2px 0 var(--bad); animation: shake .45s linear; }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 15%,45%,75% { transform: translateX(-5px); } 30%,60%,90% { transform: translateX(5px); } }
+
+  .btn { font-family: inherit; font-size: 15px; font-weight: 700; color: #fff; background: var(--accent); border: 0; border-radius: 12px; box-shadow: 0 3px 0 var(--accent-deep); padding: 12px 38px; cursor: pointer; }
+  .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--accent-deep); }
+  footer:has(#go[hidden]) { display: none; }
+  footer { display: flex; justify-content: center; margin-top: 24px; }
+  .link { font-family: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .medal { width: 72px; height: 72px; background: var(--ok-soft); border: 2px solid var(--ok-line); color: var(--ok); display: grid; place-items: center; font-size: 34px; }
+</style>
+</head>
+<body>
+<main>
+  <section class="screen" id="intro">
+    <h1>Complete the dialogue</h1>
+    <p>Drag the words into the gaps. Five levels.</p>
+    <div class="demo" aria-hidden="true">Are you <span class="chip">ready</span> ?</div>
+    <button class="btn" id="start" type="button">Start</button>
+    <button class="link" id="again" type="button" hidden>Start over</button>
+  </section>
+  <header hidden>
+    <nav id="nav"></nav>
+    <div id="bank"></div>
+  </header>
+  <div id="list" hidden></div>
+  <section class="screen" id="end" hidden>
+    <div class="medal" aria-hidden="true">✓</div>
+    <h1>Well done!</h1>
+    <button class="link" id="restart" type="button">Start over</button>
+  </section>
+</main>
+<footer><button class="btn" id="go" type="button" hidden></button></footer>
+
+<script>
+// [word] = gap. [word*] = gaps in one question that may be filled in either order.
+const LEVELS = [
+  [
+    [1, "Did you buy everything we need?", "[almost]. I still need to [pick up] some milk."],
+    [2, "You [seem] tired. Did you sleep well?", "Not really. I was [scared] by a noise outside."],
+    [3, "Can you [turn on] the light?", "Sure. It's [already] getting dark."],
+    [4, "Where should I put the [luggage]?", "Just leave it in the [corner]."],
+    [5, "Did you [send] the photos?", "Yes, I've [uploaded] them."],
+    [6, "Can you fill this [jug] with water?", "Sure. Do you want cold or [boiled] water?"],
+    [7, "I'm [embarrassed]. I forgot her name.", "Don't worry. It happens to everyone."],
+    [8, "Is this chair comfortable [enough]?", "Yes, but I think the sofa is better."],
+    [9, "Can you [fix] the door?", "I'll try. I think you just need to [push] it harder."],
+    [10, "Should I [turn off] the heating?", "Yes, it's warm in here."]
+  ],
+  [
+    [11, "How do we get to the [beach]?", "Go straight and [turn] left at the next corner."],
+    [12, "Is there a supermarket next to the hotel?", "Yes, it's right [across from] the main entrance."],
+    [13, "Which [direction] should we go?", "West, towards the coast."],
+    [14, "Have you [explored] the old town yet?", "Yes, but I want to visit the main [attraction]."],
+    [15, "What time did you arrive at the airport?", "Late, [almost] at midnight. The flight was delayed."],
+    [16, "Can we [cross] the road here?", "No, [follow] me. There's a crossing near the corner."],
+    [17, "Is the beach far from here?", "No, just follow the [coast] for ten minutes."],
+    [18, "Where is the nearest bus stop?", "Go east and [pass] the shopping centre."],
+    [19, "Do you know the way to the station?", "Yes. [turn] right after the bridge."],
+    [20, "Should we go [north*] or [south*]?", "Let's go [south]. The beach is that way."]
+  ],
+  [
+    [21, "Can you [boil] some water?", "Sure. I'll put the pot on the [stove]."],
+    [22, "Why is the [washing machine] still on?", "I forgot to [turn it off]."],
+    [23, "Can you help me move this table?", "Sure. You [pull], and I'll push."],
+    [24, "Did you fix the [tap]?", "Yes, it [seems] to work now."],
+    [25, "Can you [pick up] the package?", "Sure. I'll take it when I go out."],
+    [26, "Is there [enough] water in the jug?", "No, it's almost [empty]."],
+    [27, "Why are you so tired?", "I've been trying to fix the kitchen [cupboard] all morning."]
+  ],
+  [
+    [28, "Do you [fancy] going to the beach?", "I'd love to, but I'm still tired."],
+    [29, "How much does this bag [cost]?", "I'm not sure. Let's ask the [shop assistant]."],
+    [30, "Did you win the [competition]?", "Yes! I still can't believe it."],
+    [31, "Do you want to [explore] the city tomorrow?", "Definitely. I've already found a few [attractions]."],
+    [32, "Why did you [sell] your old phone?", "I wanted to buy a better one."],
+    [33, "You seem [embarrassed]. What's wrong?", "I think I sent the message to the wrong person."],
+    [34, "Have you learned how to use this app?", "[almost]. I just need to learn how to [upload] files."],
+    [35, "Do you want to come with us?", "I'd love to, but I don't feel [comfortable] in big groups."]
+  ],
+  [
+    [36, "Are you still waiting for the bus?", "Yes, it should [arrive] in a few minutes."],
+    [37, "Can you turn the TV [down]?", "Sure. Is it too [loud]?"],
+    [38, "Did you [forget] to buy bread?", "Yes, I'm sorry. I'll go and get some now."],
+    [39, "Why don't you [follow] the instructions?", "I am, but I don't understand the last step."],
+    [40, "Can you [pass] me the salt?", "Here you are. Do you need anything else?"],
+    [41, "Does this hotel [seem] comfortable?", "Yes, and it's close to the beach."],
+    [42, "Have you arrived at the station?", "Yes, I'm [across from] the main entrance."],
+    [43, "Can you [upload] the document?", "I'm trying, but the internet is still very [slow]."],
+    [44, "Do you [fancy] a cup of tea?", "Yes, but can you [boil] some water first?"],
+    [45, "Did you take your [luggage]?", "Yes, I've got everything. Let's go!"]
+  ]
+];
+
+const $ = id => document.getElementById(id);
+const bank = $("bank"), list = $("list"), go = $("go");
+let level = 0, picked = null, drag = null, passed = false;
+
+const KEY = "word-sort-v1";
+
+function read() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    return d && Number.isInteger(d.level) && Array.isArray(d.words) ? d : null;
+  } catch (e) { return null; }
+}
+
+function save() {
+  const words = [...document.querySelectorAll(".gap")].map(g => g.querySelector(".chip")?.dataset.word || null);
+  try { localStorage.setItem(KEY, JSON.stringify({ level, passed, words })); } catch (e) {}
+}
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function load(saved) {
+  passed = false; picked = null;
+  bank.innerHTML = list.innerHTML = "";
+  drawNav();
+  const words = [];
+  list.style.setProperty("--rows", Math.ceil(LEVELS[level].length / 2));
+  LEVELS[level].forEach(([num, a, b]) => {
+    const card = el("div", "card"), body = el("div");
+    card.append(el("span", "num", num), body);
+    [["A", a], ["B", b]].forEach(([who, text]) => {
+      const line = el("p", "line");
+      line.append(el("b", "", who));
+      text.split(/\[(.+?)\]/).forEach((part, i, all) => {
+        if (i % 2 === 0) return line.append(part);
+        const gap = el("span", "gap");
+        gap.dataset.answer = part.replace("*", "");
+        if (part.endsWith("*")) gap.dataset.group = num;
+        if (/(^|[.?!]\s*)$/.test(all[i - 1])) gap.dataset.cap = "1";
+        words.push(gap.dataset.answer);
+        line.append(gap);
+      });
+      body.append(line);
+    });
+    list.append(card);
+  });
+  shuffle(words).forEach(w => {
+    const chip = el("button", "chip", w);
+    chip.type = "button";
+    chip.dataset.word = w;
+    bank.append(chip);
+  });
+  if (saved) list.querySelectorAll(".gap").forEach((g, i) => {
+    const chip = [...bank.children].find(c => c.dataset.word === saved.words[i]);
+    if (chip) g.append(chip);
+  });
+  refresh();
+  if (saved && saved.passed && !bank.children.length) check();
+  save();
+  scrollTo(0, 0);
+}
+
+function drawNav() {
+  $("nav").innerHTML = "";
+  LEVELS.forEach((_, i) => $("nav").append(el("span", i < level ? "done" : i === level ? "now" : "")));
+}
+
+function refresh() {
+  document.querySelectorAll(".gap").forEach(g => {
+    const chip = g.querySelector(".chip");
+    g.classList.toggle("full", !!chip);
+    if (chip) {
+      const w = chip.dataset.word;
+      chip.textContent = g.dataset.cap ? w[0].toUpperCase() + w.slice(1) : w;
+    }
+  });
+  bank.querySelectorAll(".chip").forEach(c => c.textContent = c.dataset.word);
+  go.textContent = "Check";
+  go.hidden = bank.children.length > 0;
+}
+
+function move(chip, target) {
+  if (passed) return;
+  const from = chip.parentElement;
+  if (from === target) return;
+  if (target !== bank) {
+    const other = target.querySelector(".chip");
+    if (other) from.append(other);   // swap
+  }
+  target.append(chip);
+  [from, target].forEach(n => n.classList.remove("ok", "no"));
+  refresh();
+  save();
+}
+
+function unpick() {
+  if (picked) picked.classList.remove("picked");
+  picked = null;
+}
+
+function tap(target) {
+  if (passed) return;
+  const chip = target.closest(".chip"), gap = target.closest(".gap");
+  if (picked && gap) { const p = picked; unpick(); move(p, gap); }
+  else if (chip && chip.parentElement !== bank) { unpick(); move(chip, bank); }
+  else if (chip) { const again = chip === picked; unpick(); if (!again) { picked = chip; chip.classList.add("picked"); } }
+}
+
+function under(x, y) {
+  const n = document.elementFromPoint(x, y);
+  return n && (n.closest(".gap") || n.closest("#bank"));
+}
+
+function endDrag() {
+  if (drag.ghost) drag.ghost.remove();
+  drag.chip.classList.remove("dragging");
+  document.querySelectorAll(".over").forEach(n => n.classList.remove("over"));
+  drag = null;
+}
+
+addEventListener("pointerdown", e => {
+  const chip = e.target.closest(".chip");
+  if (!chip || passed || e.button !== 0 || drag) return;
+  drag = { chip, x: e.clientX, y: e.clientY };
+});
+
+addEventListener("pointermove", e => {
+  if (!drag) return;
+  if (!drag.ghost) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    unpick();
+    drag.ghost = drag.chip.cloneNode(true);
+    drag.ghost.classList.add("ghost");
+    document.body.append(drag.ghost);
+    drag.chip.classList.add("dragging");
+  }
+  drag.ghost.style.left = e.clientX - drag.ghost.offsetWidth / 2 + "px";
+  drag.ghost.style.top = e.clientY - drag.ghost.offsetHeight / 2 + "px";
+  document.querySelectorAll(".over").forEach(n => n.classList.remove("over"));
+  const t = under(e.clientX, e.clientY);
+  if (t && t !== bank) t.classList.add("over");
+  if (e.clientY > innerHeight - 60) scrollBy(0, 12);
+});
+
+addEventListener("pointerup", e => {
+  if (!drag) return tap(e.target);
+  const { chip, ghost } = drag;
+  const t = ghost && under(e.clientX, e.clientY);
+  endDrag();
+  if (!ghost) tap(chip);
+  else if (t) move(chip, t);
+});
+
+addEventListener("pointercancel", () => drag && endDrag());
+
+// keyboard: Enter / Space
+addEventListener("click", e => { if (e.detail === 0 && e.target.classList.contains("chip")) tap(e.target); });
+
+function check() {
+  const used = {};
+  let wrong = 0;
+  document.querySelectorAll(".gap").forEach(g => {
+    const word = g.querySelector(".chip").dataset.word, group = g.dataset.group;
+    let ok = word === g.dataset.answer;
+    if (group) {
+      const allowed = [...document.querySelectorAll(`.gap[data-group="${group}"]`)].map(x => x.dataset.answer);
+      used[group] = used[group] || [];
+      ok = allowed.includes(word) && !used[group].includes(word);
+      used[group].push(word);
+    }
+    g.classList.remove("ok", "no");
+    void g.offsetWidth;              // restart the shake
+    g.classList.add(ok ? "ok" : "no");
+    if (!ok) wrong++;
+  });
+  if (wrong) return;
+  passed = true;
+  go.textContent = "→";
+  save();
+}
+
+function finish() {
+  drawNav();
+  $("intro").hidden = true;
+  document.querySelector("header").hidden = false;
+  bank.hidden = list.hidden = go.hidden = true;
+  $("end").hidden = false;
+}
+
+function start(saved) {
+  $("intro").hidden = $("end").hidden = true;
+  document.querySelector("header").hidden = bank.hidden = list.hidden = false;
+  level = saved ? saved.level : 0;
+  if (level < LEVELS.length) return load(saved);
+  finish();
+}
+
+function restart() {
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  start(null);
+}
+
+go.addEventListener("click", () => {
+  if (!passed) return check();
+  level++;
+  if (level < LEVELS.length) return load();
+  try { localStorage.setItem(KEY, JSON.stringify({ level, passed: false, words: [] })); } catch (e) {}
+  finish();
+});
+
+$("start").addEventListener("click", () => start(read()));
+$("again").addEventListener("click", restart);
+$("restart").addEventListener("click", restart);
+
+if (read()) {
+  $("start").textContent = "Continue";
+  $("again").hidden = false;
+}
+</script>
+</body>
+</html>
